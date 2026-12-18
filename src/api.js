@@ -515,6 +515,70 @@ async function removeMember(a, hh, uid) {
   await mutate("u/" + uid, (cur) => (cur ? { ...cur, homes: (cur.homes || []).filter((x) => x !== hh) } : undefined));
 }
 
+/* ---------- tag maker: sellers pre-program tags with random links ---------- */
+const MAKER_MAX = 5000;
+async function makerCreate(a, b) {
+  need(a);
+  const n = Math.max(1, Math.min(100, parseInt(b.count, 10) || 1));
+  if (!(await allow("mk:" + a.uid, 400, 3600e3))) fail(429, "slow");
+  const { blobs } = await S.list({ prefix: `mku/${a.uid}/` });
+  if (blobs.length + n > MAKER_MAX) fail(400, "limit");
+  const out = [];
+  const now = Date.now();
+  for (let i = 0; i < n; i++) {
+    let made = null;
+    for (let t = 0; t < 6 && !made; t++) {
+      const code = rid(10);
+      if (await getJ("t/" + code)) continue;
+      const at = now + i;
+      const k = `mku/${a.uid}/${pad(at)}_${code}`;
+      const rec = { uid: a.uid, at, k, written: false, locked: false };
+      const r = await setJ("mk/" + code, rec, { onlyIfNew: true });
+      if (r && r.modified === false) continue;
+      await setJ(k, { code });
+      made = { code, at, written: false, locked: false, activated: false };
+    }
+    if (!made) fail(500, "server");
+    out.push(made);
+  }
+  return { codes: out };
+}
+async function makerOwn(a, code) {
+  need(a);
+  if (!CODE.test(code || "")) fail(400, "bad");
+  const rec = await getJ("mk/" + code);
+  if (!rec || rec.uid !== a.uid) fail(404, "missing");
+  return rec;
+}
+async function makerPatch(a, code, b) {
+  await makerOwn(a, code);
+  const rec = await mutate("mk/" + code, (cur) => ({ ...cur, ...("written" in b ? { written: !!b.written } : {}), ...("locked" in b ? { locked: !!b.locked } : {}) }));
+  return { code, written: rec.written, locked: rec.locked };
+}
+async function makerDelete(a, code) {
+  const rec = await makerOwn(a, code);
+  if ((await getJ("t/" + code))?.pid) fail(400, "activated");
+  await del("mk/" + code);
+  await del(rec.k);
+}
+async function makerList(a) {
+  need(a);
+  const { blobs } = await S.list({ prefix: `mku/${a.uid}/` });
+  const keys = blobs.map((x) => x.key).sort().reverse();
+  const stats = { total: keys.length, written: 0, activated: 0 };
+  const codes = [];
+  for (const k of keys) {
+    const code = k.slice(k.lastIndexOf("_") + 1);
+    const [rec, t] = await Promise.all([getJ("mk/" + code), getJ("t/" + code)]);
+    if (!rec) continue;
+    const activated = !!t?.pid;
+    if (rec.written) stats.written++;
+    if (activated) stats.activated++;
+    if (codes.length < 200) codes.push({ code, at: rec.at, written: !!rec.written, locked: !!rec.locked, activated });
+  }
+  return { stats, codes };
+}
+
 /* ---------- events & alerts ---------- */
 async function addEvent(hh, pid, d) {
   const at = Date.now();
@@ -573,7 +637,10 @@ async function tagTarget(code) {
 
 async function publicTag(a, code) {
   const t = await tagTarget(code);
-  if (!t) return { status: "unclaimed" };
+  if (!t) {
+    const mk = a ? await getJ("mk/" + code) : null;
+    return mk && mk.uid === a.uid ? { status: "unclaimed", maker: { written: !!mk.written, locked: !!mk.locked } } : { status: "unclaimed" };
+  }
   const out = { status: "claimed", pet: publicPet(t.pet) };
   if (a) {
     const h = await getJ("h/" + t.hh);
@@ -774,6 +841,12 @@ export async function handle(req, ctx, store) {
     if (r0 === "invites" && r1) {
       if (!r2 && m === "GET") return json(await readInvite(r1));
       if (r2 === "accept" && m === "POST") return json(await acceptInvite(a, r1));
+    }
+    if (r0 === "maker" && r1 === "codes") {
+      if (!r2 && m === "GET") return json(await makerList(a));
+      if (!r2 && m === "POST") return json(await makerCreate(a, body));
+      if (r2 && m === "PATCH") return json(await makerPatch(a, r2, body));
+      if (r2 && m === "DELETE") { await makerDelete(a, r2); return json({ ok: true }); }
     }
     if (r0 === "returns" && !r1 && m === "GET") return json({ returns: await myReturns(need(a)) });
     if (r0 === "push") {

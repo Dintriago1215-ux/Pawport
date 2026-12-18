@@ -43,6 +43,7 @@ const ERR = {
   push_denied: 'Alerts weren’t allowed. You can turn them on later in your browser settings.',
   offline: 'You’re offline. Check your connection and try again.',
   no_walk: 'That walk already ended.',
+  activated: 'A customer already set up this tag, so it can’t be removed.',
 };
 const errMsg = (e) => ERR[e?.code] || (e?.code === 'server' ? 'Something went wrong on our end. Try again.' : 'Something went wrong. Try again.');
 
@@ -262,6 +263,8 @@ async function route() {
     if (p === '/login' || p === '/signup') return viewAuth(p.slice(1), q);
     if (p === '/setup') return await viewSetup(q);
     if (p === '/account') return viewAccount();
+    if (p === '/maker') return await viewMaker();
+    if (p === '/maker/print') return await viewMakerPrint();
     if ((m = p.match(/^\/t\/([a-z0-9]{4,24})\/?$/))) return await viewTag(m[1], q.has('preview'));
     if ((m = p.match(/^\/join\/([A-Za-z0-9_-]{20,100})\/?$/))) return await viewJoin(m[1]);
     if ((m = p.match(/^\/pet\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/edit\/?$/))) return await viewEdit(m[1], m[2], q.get('sec'));
@@ -724,7 +727,7 @@ async function viewTag(code, preview) {
   const alive = mark();
   const d = await api('GET', `/api/public/tag/${code}`);
   if (!alive()) return;
-  if (d.status !== 'claimed') return unclaimed(code);
+  if (d.status !== 'claimed') return unclaimed(code, d);
   if (d.member && !preview) return go(`/pet/${d.member.hh}/${d.member.pid}`, { replace: true });
   let ret = LS.get('pp_ret_' + code);
   if (ret && Date.now() - ret.at > 24 * 3600e3) { ret = null; LS.set('pp_ret_' + code, null); }
@@ -732,7 +735,15 @@ async function viewTag(code, preview) {
   renderPublic();
   if (!preview && !st.pub.ret) startScan();
 }
-async function unclaimed(code) {
+async function unclaimed(code, d = {}) {
+  if (d.maker) {
+    app().innerHTML = `<div class="wrap stack l" style="padding-top:26px">
+      <div class="center stack"><div class="bigok">${ic('check')}</div><h1>This tag works</h1><p class="mut">It’s one of your tags and ready to sell. When a customer scans it, they’re taken straight to setup.</p></div>
+      <div class="card"><div class="kv">${kvRow('Code', esc(code))}${kvRow('Programmed', d.maker.written ? 'Yes' : 'Not marked yet')}${kvRow('Locked', d.maker.locked ? 'Yes' : 'No')}</div></div>
+      <a class="btn big sec full" href="/maker" data-go="/maker">${ic('tags')} Back to Program tags</a>
+      <p class="small mut center">Keeping this one? <a href="/setup?tag=${code}" data-go="/setup?tag=${code}">Set it up for your own dog</a></p></div>`;
+    return;
+  }
   const pend = LS.get('pp_pending');
   if (st.me && pend && Date.now() - pend.at < 1800e3) {
     LS.set('pp_pending', null);
@@ -894,8 +905,74 @@ function viewAccount() {
     <div class="card stack"><h3>Account type</h3><div class="seg" role="group" aria-label="Account type"><button data-act="settype" data-type="owner" aria-pressed="${u.type === 'owner'}">Owner</button><button data-act="settype" data-type="caretaker" aria-pressed="${u.type === 'caretaker'}">Caretaker</button></div>
       <p class="small mut">Owners set up dogs and tags. Caretakers join an owner’s PAWPORT by invite. Your role for each dog is set by its owner.</p></div>
     <div class="card stack" id="alerts">${alertsBlock(false)}</div>
+    <div class="card stack s"><h3>Selling PAWPORT tags?</h3><p class="small mut">Program blank tags with their own links before you sell them. Customers then just scan to set up.</p><a class="btn sec" href="/maker" data-go="/maker">${ic('tags')} Program tags</a></div>
     <form class="card stack" data-form="password"><h3>Change password</h3>${pwField('current', 'Current password', 'current-password')}${pwField('next', 'New password', 'new-password')}<p class="err" role="alert"></p><button class="btn sec" type="submit">Change password</button><p class="small mut">Other phones signed in to your account will be logged out.</p></form>
     <button class="btn ghost full" data-act="logout">${ic('right-from-bracket')} Log out</button></div>`;
+}
+
+/* ---------- tag maker: program tags to sell ---------- */
+async function viewMaker() {
+  if (!st.me) return needLogin();
+  LS.set('pp_pending', null);
+  const d = await api('GET', '/api/maker/codes');
+  st.maker = { ...d, state: st.maker?.state?.status === 'ok' ? st.maker.state : { status: 'idle' }, lock: !!st.maker?.lock };
+  renderMaker();
+}
+async function refreshMaker() {
+  const d = await api('GET', '/api/maker/codes');
+  st.maker = { ...st.maker, ...d };
+  if (location.pathname === '/maker') renderMaker();
+}
+const makerChip = (c) => (c.activated ? `<span class="chip ok">${ic('circle-check')} Activated</span>` : c.written ? `<span class="chip">${ic('tag')} Ready to sell</span>` : `<span class="chip amb">Not programmed</span>`);
+function makerNfcCard() {
+  const m = st.maker, t = m.state;
+  const wait = t.status === 'wait';
+  const msg = wait ? 'Hold a blank tag flat against the back of your phone…'
+    : t.status === 'ok' ? `${ic('circle-check')} Tag programmed${t.locked ? ' and locked' : ''}. Take it off, then program the next one.`
+    : 'Tap the button, then hold a blank tag to the back of your phone.';
+  return `<div class="card stack center">
+    <div class="nfcart ${wait ? 'wait' : ''}">${ic(t.status === 'ok' ? 'check' : 'tag')}</div>
+    <p class="b" aria-live="polite">${msg}</p>
+    ${t.status === 'ok' && t.code ? `<p class="small mut">Code ${esc(t.code)}${t.lockFailed ? ' · couldn’t lock it, try “Lock” from the list' : ''}</p>` : ''}
+    ${wait ? `<button class="btn ghost" data-act="nfcstop">Cancel</button>` : `<button class="btn big full" data-act="mkwrite">${ic('wand-magic-sparkles')} Program ${m.stats.total ? 'next' : 'a'} tag</button>`}
+    <label class="sw" style="text-align:left;width:100%"><span class="tx">Lock each tag after programming<br><span class="small mut" style="font-weight:600">Permanent. Stops anyone from changing the tag later.</span></span><input type="checkbox" data-mklock ${m.lock ? 'checked' : ''}></label>
+    <p class="err" role="alert">${esc(t.err || '')}</p></div>`;
+}
+function makerLinksCard() {
+  return `<div class="card stack"><h3>Program tags from this phone</h3>
+    <p class="mut">${isIOS() ? 'iPhones can’t program tags from a website.' : 'This browser can’t program tags.'} Open this page in <b>Chrome on an Android phone</b> with NFC to program tags with one tap. Or make links here and write each one with the free NFC Tools app (Write → Add a record → URL/URI).</p>
+    <form class="row" data-form="mkmake"><label class="sr" for="mkcount">How many links</label><select id="mkcount" name="count" style="width:auto">${[1, 5, 10, 20, 50].map((n) => `<option value="${n}" ${n === 10 ? 'selected' : ''}>${n} link${n > 1 ? 's' : ''}</option>`).join('')}</select><button class="btn sec" type="submit">Make links</button></form>
+    <p class="err" role="alert"></p></div>`;
+}
+function renderMaker() {
+  const m = st.maker, s = m.stats;
+  app().innerHTML = `<div class="wrap stack l" style="padding-top:22px">
+    <a class="back" href="/account" data-go="/account">${ic('chevron-left')} Account</a>
+    <div><h1>Program tags to sell</h1><p class="mut">Each tag gets its own random link. Customers scan it with any phone and set it up themselves. No app needed.</p></div>
+    <div class="tiles"><div class="tile">${ic('tags')}<b>${s.total}</b><span>Made</span></div><div class="tile">${ic('tag')}<b>${s.written}</b><span>Programmed</span></div><div class="tile">${ic('circle-check')}<b>${s.activated}</b><span>Activated</span></div></div>
+    ${hasNFC() ? makerNfcCard() : makerLinksCard()}
+    <div class="card"><div class="hd"><h3>Your tags</h3>${m.codes.some((c) => !c.activated) ? `<a class="btn sm sec" href="/maker/print" data-go="/maker/print">${ic('print')} QR sheet</a>` : ''}</div>
+      ${m.codes.length ? `<div class="list">${m.codes.map((c) => `<div class="li"><div class="tx"><div class="t1" style="font-family:ui-monospace,Menlo,monospace;font-size:15px">${esc(c.code)}</div><div class="t2">${makerChip(c)}${c.locked ? ` <span class="chip">${ic('lock')} Locked</span>` : ''}</div></div>
+          <button class="x" data-act="copy" data-text="${esc(tagUrl(c.code))}" aria-label="Copy link for ${esc(c.code)}">${ic('copy')}</button>
+          ${!c.written && !c.activated ? `<button class="btn sm sec" data-act="mkdone" data-code="${esc(c.code)}">Done</button>` : ''}
+          ${!c.activated ? `<button class="x" data-act="mkdel" data-code="${esc(c.code)}" aria-label="Delete ${esc(c.code)}">${ic('trash-can')}</button>` : ''}</div>`).join('')}</div>
+        ${s.total > m.codes.length ? `<p class="small mut">Showing the newest ${m.codes.length} of ${s.total}.</p>` : ''}` : `<p class="mut">No tags yet. Program your first one above.</p>`}</div>
+    <div class="card soft stack s"><h3>Tips</h3><ul style="margin:0;padding-left:20px;display:grid;gap:6px">
+      <li>Use <b>NTAG213, NTAG215 or NTAG216</b> tags. They work with iPhone and Android. Avoid MIFARE Classic.</li>
+      <li>Program each tag before sealing it into the print, and keep metal away from it.</li>
+      <li>Test a tag by scanning it with your phone while logged in here: you’ll see “This tag works”.</li>
+      <li>“Activated” means a customer has set the tag up for their dog.</li></ul></div></div>`;
+}
+async function viewMakerPrint() {
+  if (!st.me) return needLogin();
+  const d = await api('GET', '/api/maker/codes');
+  const list = d.codes.filter((c) => !c.activated);
+  app().innerHTML = `<div class="wrap stack" style="padding-top:18px"><div class="noprint stack s"><a class="back" href="/maker" data-go="/maker">${ic('chevron-left')} Program tags</a><h1>QR sheet</h1><p class="mut">One QR code per unsold tag. Print it to make backup stickers or cards for phones without NFC.</p><button class="btn" data-act="print">${ic('print')} Print</button></div>
+    ${list.length ? `<div class="qrgrid">${list.map((c) => `<figure class="qrcell"><div class="qr" data-qr="${esc(tagUrl(c.code))}"></div><figcaption>${esc(c.code)}</figcaption></figure>`).join('')}</div>` : `<p class="empty">No unsold tags to print.</p>`}</div>`;
+  try {
+    await loadQR();
+    $$('[data-qr]').forEach((el) => { const q = qrcode(0, 'M'); q.addData(el.dataset.qr); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); });
+  } catch { toast('The QR codes couldn’t load. Check your connection and try again.'); }
 }
 
 /* ---------- forms ---------- */
@@ -950,6 +1027,7 @@ const FORMS = {
     go('/join/' + m[1]);
   },
   async profile(f, fd) { const d = await api('PATCH', '/api/me', { name: fd.get('name'), phone: fd.get('phone') }); st.me.user = d.user; header(); toast('Saved'); },
+  async mkmake(f, fd) { await api('POST', '/api/maker/codes', { count: Number(fd.get('count')) || 1 }); await refreshMaker(); toast('Links made. Copy each one into NFC Tools.'); },
   async password(f, fd) { await api('POST', '/api/me/password', { current: fd.get('current'), next: fd.get('next') }); f.reset(); toast('Password changed'); },
 };
 
@@ -995,6 +1073,34 @@ const ACTS = {
   async pushoff() { await disablePush(); const box = $('#alerts'); if (box) box.innerHTML = alertsBlock(false); toast('Alerts are off for this phone'); },
   async pushtest(b) { await busy(b, async () => { const r = await api('POST', '/api/push/test'); toast(r.sent ? 'Test alert sent' : 'Couldn’t reach this phone. Turn alerts off and on again.'); }); },
   async setupnext(b) { LS.set('pp_pending', null); putSetup({ ...getSetup(), step: 3 }); window.scrollTo(0, 0); await busy(b, () => renderSetup(getSetup())); },
+
+  /* tag maker */
+  print: () => window.print(),
+  async mkwrite() {
+    const m = st.maker;
+    m.state = { status: 'wait' };
+    renderMaker();
+    let code = null;
+    try {
+      code = (await api('POST', '/api/maker/codes', { count: 1 })).codes[0].code;
+      st.nfcAbort = new AbortController();
+      const r = new NDEFReader();
+      await r.write({ records: [{ recordType: 'url', data: tagUrl(code) }] }, { signal: st.nfcAbort.signal });
+      let locked = false;
+      if (m.lock) { try { await r.makeReadOnly({ signal: st.nfcAbort.signal }); locked = true; } catch {} }
+      await api('PATCH', `/api/maker/codes/${code}`, { written: true, locked });
+      m.state = { status: 'ok', code, locked, lockFailed: m.lock && !locked };
+    } catch (e) {
+      if (code) await api('DELETE', `/api/maker/codes/${code}`).catch(() => {});
+      m.state = { status: 'idle', err: nfcErr(e) };
+    }
+    await refreshMaker().catch(() => renderMaker());
+  },
+  async mkdone(b) { await busy(b, async () => { await api('PATCH', `/api/maker/codes/${b.dataset.code}`, { written: true }); await refreshMaker(); }); },
+  async mkdel(b) {
+    if (!confirm(`Delete tag ${b.dataset.code}? Only do this if it isn’t on a tag, or you’ll reprogram that tag.`)) return;
+    await busy(b, async () => { await api('DELETE', `/api/maker/codes/${b.dataset.code}`); await refreshMaker(); });
+  },
 
   /* tag programming */
   tagmode(b) {
@@ -1232,6 +1338,7 @@ document.addEventListener('change', async (e) => {
     } catch { toast('That photo couldn’t be used. Try another.'); }
     return;
   }
+  if (t.matches('input[data-mklock]')) { st.maker.lock = t.checked; return; }
   if (t.matches('input[data-show]') || t.matches('input[data-alertscan]')) {
     const body = t.dataset.show ? { show: { [t.dataset.show]: t.checked } } : { alerts: { scan: t.checked } };
     try { await api('PATCH', pp(), body); toast('Saved'); refreshPet(true); } catch (x) { t.checked = !t.checked; toast(errMsg(x)); }

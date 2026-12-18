@@ -14,6 +14,7 @@
 2. **Scanning a tag** shows the dog's basic info, owner contact, chip ID, health notes and last meal / meds, with **Initiate return**.
 3. **Lost mode**: the scan page opens with a missing-dog warning, asks the phone for its location, logs it and alerts the owner. **I have this dog** switches the dog to **recovery mode**; the finder then logs in and shares their PAWPORT account, or continues as a guest.
 4. **Owners and caretakers** see a swipeable page with **Owner | Caretaker** tabs. Caretakers join by invite link.
+5. **Selling tags** (`/maker`, linked from Account): program blank tags with random unique links in one tap on Android Chrome, or make links for NFC Tools on iPhone. The list shows which tags customers have activated, and prints a QR backup sheet.
 
 ## Put it on Cloudflare
 
