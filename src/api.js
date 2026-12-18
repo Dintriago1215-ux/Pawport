@@ -245,6 +245,7 @@ const PK = (hh, pid) => `h/${hh}/pets/${pid}`;
 function cleanPetPatch(b) {
   const o = {};
   for (const [k, max] of Object.entries(PET_FIELDS)) if (k in b) o[k] = txt(b[k], max);
+  if ("species" in o) o.species = o.species.toLowerCase() === "cat" ? "Cat" : "Dog";
   if (isObj(b.care)) { o.care = {}; for (const [k, max] of Object.entries(CARE_FIELDS)) if (k in b.care) o.care[k] = txt(b.care[k], max); }
   if (isObj(b.show)) { o.show = {}; for (const k of Object.keys(SHOW_DEFAULT)) if (k in b.show) o.show[k] = !!b.show[k]; }
   if (isObj(b.alerts)) o.alerts = { scan: !!b.alerts.scan };
@@ -255,7 +256,7 @@ function cleanPetPatch(b) {
   return o;
 }
 const petSummary = (p) => ({
-  id: p.id, name: p.name, photo: p.photo || null, breed: p.breed || "",
+  id: p.id, name: p.name, photo: p.photo || null, breed: p.breed || "", species: p.species || "Dog",
   lost: { on: !!p.lost?.on }, recovery: { on: !!p.recovery?.on }, last: p.last || {}, walk: p.walk || null,
 });
 
@@ -268,7 +269,7 @@ async function createPet(a, b) {
   if (n >= LIMITS.pets) fail(400, "limit");
   const pid = rid(10);
   const pet = {
-    name, species: txt(b.species, 20) || "Dog", ownerName: a.name, phone: a.phone || "", email: a.email,
+    name, species: String(b.species || "").toLowerCase() === "cat" ? "Cat" : "Dog", ownerName: a.name, phone: a.phone || "", email: a.email,
     show: { ...SHOW_DEFAULT }, alerts: { scan: true }, lost: { on: false }, recovery: { on: false }, at: Date.now(), by: a.uid,
     ...cleanPetPatch({ photo: b.photo }),
   };
@@ -480,7 +481,7 @@ async function createInvite(a, hh, b) {
 async function readInvite(token) {
   const inv = TOKEN.test(token || "") ? await getJ("inv/" + sha(token)) : null;
   if (!inv || inv.exp < Date.now()) return { valid: false };
-  const pets = (await listDocs(`h/${inv.hh}/pets/`)).map((p) => ({ name: p.name, photo: p.photo || null }));
+  const pets = (await listDocs(`h/${inv.hh}/pets/`)).map((p) => ({ name: p.name, photo: p.photo || null, species: p.species || "Dog" }));
   return { valid: true, role: inv.role, byName: inv.byName, pets };
 }
 async function acceptInvite(a, token) {
@@ -752,7 +753,7 @@ async function myReturns(a) {
     if (!r || r.finder?.uid !== a.uid) continue;
     const p = await getJ(PK(r.hh, r.pid));
     if (!p) continue;
-    out.push({ rid: x.rid, at: r.at, name: p.name, photo: p.photo || null, active: !!(p.recovery?.on && p.recovery.rid === x.rid), contact: ownerContact(p) });
+    out.push({ rid: x.rid, at: r.at, name: p.name, species: p.species || "Dog", photo: p.photo || null, active: !!(p.recovery?.on && p.recovery.rid === x.rid), contact: ownerContact(p) });
   }
   return out;
 }

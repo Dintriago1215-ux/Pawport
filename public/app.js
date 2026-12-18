@@ -27,12 +27,12 @@ const ERR = {
   weak_password: 'Use a password with at least 8 characters.',
   bad_email: 'Enter a valid email address.',
   need_name: 'Enter a name.',
-  need_dog: 'Enter your dog’s name.',
+  need_dog: 'Enter your pet’s name.',
   slow: 'Too many tries. Wait a few minutes and try again.',
   taken: 'This tag is already linked to someone else’s PAWPORT.',
   owner_only: 'Only an owner can do that.',
   expired: 'This invite link has expired or was already used. Ask the owner for a new one.',
-  last_owner: 'Every dog needs at least one owner.',
+  last_owner: 'Every pet needs at least one owner.',
   limit: 'You’ve reached the limit for this.',
   need_contact: 'Add your name or phone number so the owner can reach you.',
   wrong_password: 'Your current password is incorrect.',
@@ -97,7 +97,11 @@ const sms = (p) => 'sms:' + String(p).replace(/[^\d+]/g, '');
 const first = (s) => String(s || '').trim().split(/\s+/)[0];
 const tagUrl = (code) => `${location.origin}/t/${code}`;
 const safeNext = (n) => (n && /^\/(?!\/)[\w\-/?=&.%]*$/.test(n) ? n : null);
-const avatar = (p, size = 'm') => (p?.photo ? `<img class="av ${size}" src="${esc(p.photo)}" alt="">` : `<span class="av ${size}">${ic('dog')}</span>`);
+const kind = (p) => (String(p?.species || '').toLowerCase() === 'cat' ? 'cat' : 'dog');
+const avatar = (p, size = 'm') => (p?.photo ? `<img class="av ${size}" src="${esc(p.photo)}" alt="">` : `<span class="av ${size}">${ic(p ? kind(p) : 'paw')}</span>`);
+const speciesPick = (sp) => `<div class="field"><span>Type of pet</span><div class="types" role="radiogroup" aria-label="Type of pet">
+  <label class="type"><input type="radio" name="species" value="Dog" ${String(sp).toLowerCase() !== 'cat' ? 'checked' : ''}>${ic('dog')}<b>Dog</b></label>
+  <label class="type"><input type="radio" name="species" value="Cat" ${String(sp).toLowerCase() === 'cat' ? 'checked' : ''}>${ic('cat')}<b>Cat</b></label></div></div>`;
 function statusChip(p) {
   if (p.recovery?.on) return `<span class="chip amb">${ic('life-ring')} Return in progress</span>`;
   if (p.lost?.on) return `<span class="chip red">${ic('triangle-exclamation')} Lost</span>`;
@@ -282,14 +286,14 @@ const needLogin = () => go('/login?next=' + encodeURIComponent(location.pathname
 function landing() {
   app().innerHTML = `<div class="wrap stack l">
     <div class="lock">${PAW}${WORD}${TAGL}</div>
-    <p class="center" style="font-size:18px;font-weight:700">One tap on your dog’s tag shows who they are, how to reach you, and how to get them home.</p>
+    <p class="center" style="font-size:18px;font-weight:700">One tap on your pet’s tag shows who they are, how to reach you, and how to get them home.</p>
     <div class="btns"><a class="btn big" href="/setup" data-go="/setup">Get started</a><a class="btn big sec" href="/login" data-go="/login">Log in</a></div>
     <div class="steps3"><ol>
       <li><div><b>Create your profile</b><div class="small mut">Your account, as an owner or a caretaker.</div></div></li>
       <li><div><b>Program your tag</b><div class="small mut">Hold the tag to your phone. That’s it.</div></div></li>
       <li><div><b>Add the details</b><div class="small mut">Contact, chip ID, health and care notes.</div></div></li>
     </ol></div>
-    <div class="note">${ic('magnifying-glass')} <b>Found a dog with a PAWPORT tag?</b> Hold your phone near the tag to see who they belong to and start a return.</div>
+    <div class="note">${ic('magnifying-glass')} <b>Found a pet with a PAWPORT tag?</b> Hold your phone near the tag to see who they belong to and start a return.</div>
   </div>`;
 }
 const petCard = (p) => `<a class="card cardlink" href="/pet/${p.hh}/${p.id}" data-go="/pet/${p.hh}/${p.id}"><div class="row">${avatar(p)}<div class="grow"><div class="row wrap2" style="gap:8px"><h3 style="margin:0">${esc(p.name)}</h3>${statusChip(p)}</div><div class="small mut">${p.walk ? 'Out on a walk now' : p.last?.meal?.at ? 'Ate ' + ago(p.last.meal.at) : 'No meals logged yet'}</div></div>${ic('chevron-right')}</div></a>`;
@@ -305,12 +309,12 @@ async function viewHome() {
   app().innerHTML = `<div class="wrap stack l" style="padding-top:22px">
     <div><h1>Hi, ${esc(first(me.user.name))}</h1><p class="mut">${owner ? 'Owner account' : 'Caretaker account'}</p></div>
     ${urgent.map((p) => `<a class="status ${p.recovery.on ? 'rec' : 'lost'} cardlink" href="/pet/${p.hh}/${p.id}" data-go="/pet/${p.hh}/${p.id}"><div class="h">${ic(p.recovery.on ? 'life-ring' : 'triangle-exclamation')} ${esc(p.name)}: ${p.recovery.on ? 'return in progress' : 'reported lost'}</div><span class="b">Open ${esc(p.name)}’s page ${ic('arrow-right')}</span></a>`).join('')}
-    ${active.length ? `<section class="stack"><h2>Dogs you’re returning</h2>${active.map(retCard).join('')}</section>` : ''}
-    ${owner || mine.length ? `<section class="stack"><div class="row"><h2 class="grow">Your dogs</h2><a class="btn sm sec" href="/setup" data-go="/setup">${ic('plus')} Add a dog</a></div>
-      ${mine.length ? mine.map(petCard).join('') : `<div class="card soft stack center"><h3>Set up your first tag</h3><p class="mut">Create your dog’s profile and program the tag in about two minutes.</p><a class="btn" href="/setup" data-go="/setup">Start setup</a></div>`}</section>` : ''}
-    ${care.length || !owner ? `<section class="stack"><h2>Dogs you care for</h2>${care.length ? care.map(petCard).join('') : `<div class="card soft stack"><p>When an owner invites you, their dog shows up here. Ask them to send you an invite link from their PAWPORT.</p></div>`}</section>` : ''}
+    ${active.length ? `<section class="stack"><h2>Pets you’re returning</h2>${active.map(retCard).join('')}</section>` : ''}
+    ${owner || mine.length ? `<section class="stack"><div class="row"><h2 class="grow">Your pets</h2><a class="btn sm sec" href="/setup" data-go="/setup">${ic('plus')} Add a pet</a></div>
+      ${mine.length ? mine.map(petCard).join('') : `<div class="card soft stack center"><h3>Set up your first tag</h3><p class="mut">Create your pet’s profile and program the tag in about two minutes.</p><a class="btn" href="/setup" data-go="/setup">Start setup</a></div>`}</section>` : ''}
+    ${care.length || !owner ? `<section class="stack"><h2>Pets you care for</h2>${care.length ? care.map(petCard).join('') : `<div class="card soft stack"><p>When an owner invites you, their pet shows up here. Ask them to send you an invite link from their PAWPORT.</p></div>`}</section>` : ''}
     <form class="card stack s" data-form="pasteinvite"><label class="field"><span>Got an invite link?</span><input name="link" placeholder="Paste it here" autocomplete="off" autocapitalize="none"></label><p class="err"></p><button class="btn sec" type="submit">Open invite</button></form>
-    ${!owner && !mine.length ? `<p class="small mut center">Own a dog too? <button class="linkbtn" data-act="settype" data-type="owner">Switch to an owner account</button></p>` : ''}
+    ${!owner && !mine.length ? `<p class="small mut center">Own a pet too? <button class="linkbtn" data-act="settype" data-type="owner">Switch to an owner account</button></p>` : ''}
   </div>`;
 }
 const retCard = (r) => `<div class="card stack s"><div class="row">${avatar(r)}<div class="grow"><h3 style="margin:0">${esc(r.name)}</h3><div class="small mut">${r.active ? 'Return in progress · started ' + ago(r.at) : 'Home safe'}</div></div></div>${r.active && r.contact?.phone ? `<div class="btns"><a class="btn sm" href="${tel(r.contact.phone)}">${ic('phone')} Call ${esc(first(r.contact.ownerName) || 'owner')}</a><a class="btn sm sec" href="${sms(r.contact.phone)}">${ic('comment')} Text</a></div>` : ''}</div>`;
@@ -318,12 +322,12 @@ const retCard = (r) => `<div class="card stack s"><div class="row">${avatar(r)}<
 /* ---------- log in / sign up ---------- */
 const pwField = (name, label, ac) => `<label class="field"><span>${label}</span><span class="pw"><input type="password" name="${name}" autocomplete="${ac}" required minlength="8" maxlength="200"><button type="button" data-act="pwtoggle" aria-label="Show password">${ic('eye')}</button></span>${ac === 'new-password' ? '<small>At least 8 characters.</small>' : ''}</label>`;
 const typeCards = (type) => `<div class="types" role="radiogroup" aria-label="Account type">
-  <label class="type"><input type="radio" name="type" value="owner" ${type !== 'caretaker' ? 'checked' : ''}>${ic('house-chimney')}<b>Owner</b><span>I own the dog</span></label>
-  <label class="type"><input type="radio" name="type" value="caretaker" ${type === 'caretaker' ? 'checked' : ''}>${ic('hand-holding-heart')}<b>Caretaker</b><span>I walk, sit or care for someone’s dog</span></label></div>`;
+  <label class="type"><input type="radio" name="type" value="owner" ${type !== 'caretaker' ? 'checked' : ''}>${ic('house-chimney')}<b>Owner</b><span>I own the pet</span></label>
+  <label class="type"><input type="radio" name="type" value="caretaker" ${type === 'caretaker' ? 'checked' : ''}>${ic('hand-holding-heart')}<b>Caretaker</b><span>I walk, sit or care for someone’s pet</span></label></div>`;
 const signupFields = (type = 'owner') => `${typeCards(type)}
   <label class="field"><span>Your name</span><input name="name" autocomplete="name" required maxlength="40"></label>
   <label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" required autocapitalize="none" spellcheck="false"></label>
-  <label class="field"><span>Phone <span class="mut">(optional)</span></span><input type="tel" name="phone" autocomplete="tel" maxlength="30"><small>Shown on your dog’s tag only if you allow it.</small></label>
+  <label class="field"><span>Phone <span class="mut">(optional)</span></span><input type="tel" name="phone" autocomplete="tel" maxlength="30"><small>Shown on your pet’s tag only if you allow it.</small></label>
   ${pwField('password', 'Password', 'new-password')}`;
 const loginFields = () => `<label class="field"><span>Email</span><input type="email" name="email" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>${pwField('password', 'Password', 'current-password')}`;
 async function doSignup(fd) {
@@ -370,13 +374,13 @@ async function viewSetup(q) {
 async function renderSetup(s) {
   const el = app();
   if (s.step === 1) {
-    const tagNote = s.tag ? `<div class="note ok">${ic('circle-check')} New tag detected. It will be linked to your dog in step 2.</div>` : '';
+    const tagNote = s.tag ? `<div class="note ok">${ic('circle-check')} New tag detected. It will be linked to your pet in step 2.</div>` : '';
     if (st.me && st.me.user.type === 'caretaker') {
-      el.innerHTML = `<div class="wrap stack l">${stepper(1)}<h1>Set up a tag</h1>${tagNote}<div class="card stack"><p>Your account is set up as a <b>caretaker</b>. Tags are set up by the dog’s owner, and owners can invite you from their PAWPORT.</p><p>Own this dog?</p><button class="btn" data-act="settype" data-type="owner" data-then="setup">Switch to an owner account</button></div><a class="btn ghost" href="/" data-go="/">Not now</a></div>`;
+      el.innerHTML = `<div class="wrap stack l">${stepper(1)}<h1>Set up a tag</h1>${tagNote}<div class="card stack"><p>Your account is set up as a <b>caretaker</b>. Tags are set up by the pet’s owner, and owners can invite you from their PAWPORT.</p><p>Own this pet?</p><button class="btn" data-act="settype" data-type="owner" data-then="setup">Switch to an owner account</button></div><a class="btn ghost" href="/" data-go="/">Not now</a></div>`;
       return;
     }
     el.innerHTML = st.me
-      ? `<div class="wrap stack l">${stepper(1)}<div><h1>Create your dog’s profile</h1><p class="mut">Start with a name. You’ll add the rest in step 3.</p></div>${tagNote}
+      ? `<div class="wrap stack l">${stepper(1)}<div><h1>Create your pet’s profile</h1><p class="mut">Start with a name. You’ll add the rest in step 3.</p></div>${tagNote}
           <form class="stack" data-form="setup1">${dogStart()}<p class="err" role="alert"></p><button class="btn big full" type="submit">Next: program your tag</button></form></div>`
       : `<div class="wrap stack l">${stepper(1)}<div><h1>Create your profile</h1><p class="mut">Already have an account? <a href="/login?next=/setup" data-go="/login?next=/setup">Log in</a></p></div>${tagNote}
           <form class="stack" data-form="setup1new">${signupFields('owner')}
@@ -398,13 +402,14 @@ async function renderSetup(s) {
   el.innerHTML = `<div class="wrap stack l">${stepper(3)}<div><h1>Add ${esc(d.pet.name)}’s details</h1><p class="mut">This is what someone sees when they scan the tag. You can change it any time.</p></div>
     <form class="stack l" data-form="setup3" data-hh="${esc(s.hh)}" data-pid="${esc(s.pid)}">${petForm(d.pet)}<p class="err" role="alert"></p><button class="btn big full" type="submit">Save and finish</button></form></div>`;
 }
-const dogStart = () => `<label class="field"><span>Your dog’s name</span><input name="dog" maxlength="40" autocomplete="off"></label>
+const dogStart = () => `${speciesPick('Dog')}<label class="field"><span>Your pet’s name</span><input name="dog" maxlength="40" autocomplete="off"></label>
   <div class="field"><span>Photo <span class="mut">(optional)</span></span>${photoPicker(null)}</div>`;
 const photoPicker = (p) => `<div class="row"><span data-photo-prev>${avatar(p, 'm')}</span><label class="btn sm sec">${ic('camera')} ${p?.photo ? 'Change photo' : 'Add photo'}<input type="file" accept="image/*" data-photo hidden></label>${p?.photo ? `<button type="button" class="linkbtn" data-act="rmphoto">Remove</button>` : ''}</div>`;
 const photoValue = (form) => { const i = form.querySelector('input[data-photo]'); return i && i._data !== undefined ? i._data : undefined; };
 async function createDog(name, form) {
   const s = getSetup() || {};
-  const d = await api('POST', '/api/pets', { name, photo: photoValue(form), code: s.tag || undefined });
+  const species = new FormData(form).get('species') || 'Dog';
+  const d = await api('POST', '/api/pets', { name, species, photo: photoValue(form), code: s.tag || undefined });
   putSetup({ step: 2, hh: d.hh, pid: d.pid, name, tag: s.tag, tagLinked: !!d.tag, tagError: d.tagError || null });
   await loadMe();
   renderSetup(getSetup());
@@ -461,6 +466,7 @@ function petForm(p) {
       ${f('email', 'Email', { type: 'email', max: 120, ac: 'email' })}
       ${f('address', 'Home address <span class="mut">(optional)</span>', { max: 200, help: 'Hidden from finders unless you turn it on below.' })}</fieldset>
     <fieldset><legend>About ${esc(p.name)}</legend>
+      ${speciesPick(p.species)}
       <div class="field"><span>Photo</span>${photoPicker(p)}</div>
       ${f('name', 'Name', { max: 40 })}
       <div class="two">${f('breed', 'Breed')}${f('color', 'Color & markings')}</div>
@@ -515,7 +521,7 @@ async function viewPet(hh, pid) {
   st.day = dayKey();
   const many = st.me.pets.length > 1 || st.me.returns.length;
   app().innerHTML = `<div class="wrap">
-    ${many ? `<a class="back" href="/" data-go="/" data-stay="1">${ic('chevron-left')} All dogs</a>` : ''}
+    ${many ? `<a class="back" href="/" data-go="/" data-stay="1">${ic('chevron-left')} All pets</a>` : ''}
     <div class="phead" id="phead"></div>
     <div class="tabs" role="tablist" id="tabs" aria-label="Sections">
       <button role="tab" id="tab0" aria-controls="pane0" data-act="tab" data-i="0">${ic('house-chimney')} Owner</button>
@@ -616,7 +622,7 @@ function statusCard(d, can) {
   }
   if (p.lost?.on) {
     return `<div class="status lost"><div class="h">${ic('triangle-exclamation')} ${n} is reported lost</div>
-      <p>Since ${ago(p.lost.since)}. Anyone who taps ${n}’s tag sees a missing-dog warning, their location is logged, and you get an alert.</p>
+      <p>Since ${ago(p.lost.since)}. Anyone who taps ${n}’s tag sees a missing-${kind(p)} warning, their location is logged, and you get an alert.</p>
       ${p.lost.msg ? `<p><b>Your message:</b> ${esc(p.lost.msg)}</p>` : ''}${p.lost.reward ? `<p><b>Reward:</b> ${esc(p.lost.reward)}</p>` : ''}
       ${lastSeen(p)}
       ${can ? `<div class="btns"><button class="btn white" data-act="home">${ic('house')} ${n} is home safe</button><button class="btn ghost" style="color:#fff;border-color:rgba(255,255,255,.65)" data-act="lostsheet">Edit message</button></div>` : ''}</div>`;
@@ -741,7 +747,7 @@ async function unclaimed(code, d = {}) {
       <div class="center stack"><div class="bigok">${ic('check')}</div><h1>This tag works</h1><p class="mut">It’s one of your tags and ready to sell. When a customer scans it, they’re taken straight to setup.</p></div>
       <div class="card"><div class="kv">${kvRow('Code', esc(code))}${kvRow('Programmed', d.maker.written ? 'Yes' : 'Not marked yet')}${kvRow('Locked', d.maker.locked ? 'Yes' : 'No')}</div></div>
       <a class="btn big sec full" href="/maker" data-go="/maker">${ic('tags')} Back to Program tags</a>
-      <p class="small mut center">Keeping this one? <a href="/setup?tag=${code}" data-go="/setup?tag=${code}">Set it up for your own dog</a></p></div>`;
+      <p class="small mut center">Keeping this one? <a href="/setup?tag=${code}" data-go="/setup?tag=${code}">Set it up for your own pet</a></p></div>`;
     return;
   }
   const pend = LS.get('pp_pending');
@@ -757,15 +763,15 @@ async function unclaimed(code, d = {}) {
   }
   const owned = st.me ? st.me.pets.filter((p) => p.role === 'owner') : [];
   app().innerHTML = `<div class="wrap stack l" style="padding-top:26px">
-    <div class="center stack"><div class="nfcart">${ic('tag')}</div><h1>New PAWPORT tag</h1><p class="mut">This tag isn’t linked to a dog yet.</p></div>
+    <div class="center stack"><div class="nfcart">${ic('tag')}</div><h1>New PAWPORT tag</h1><p class="mut">This tag isn’t linked to a pet yet.</p></div>
     ${owned.length ? `<div class="card stack"><h3>Link it to</h3>${owned.map((p) => `<button class="btn sec full" style="justify-content:flex-start" data-act="linkhere" data-code="${code}" data-hh="${esc(p.hh)}" data-pid="${esc(p.id)}">${avatar(p, 's')} ${esc(p.name)}</button>`).join('')}</div>` : ''}
-    <a class="btn big full" href="/setup?tag=${code}" data-go="/setup?tag=${code}">${ic('plus')} ${owned.length ? 'Set up a new dog' : 'Set up this tag'}</a>
+    <a class="btn big full" href="/setup?tag=${code}" data-go="/setup?tag=${code}">${ic('plus')} ${owned.length ? 'Set up a new pet' : 'Set up this tag'}</a>
     ${st.me ? '' : `<p class="center">Already have an account? <a href="/login?next=/t/${code}" data-go="/login?next=/t/${code}">Log in</a></p>`}</div>`;
 }
 const callRow = (c, label) => (c?.phone ? `<div class="callrow"><a class="btn white" href="${tel(c.phone)}">${ic('phone')} Call ${esc(label || first(c.ownerName) || 'owner')}</a><a class="btn white" href="${sms(c.phone)}">${ic('comment')} Text</a></div>` : '');
 function infoCards(p) {
   const has = (k) => k in p;
-  const basic = kvRow('Dog’s name', esc(p.name)) + (has('ownerName') ? kvRow('Owner’s name', esc(p.ownerName) || '<span class="mut">Not listed</span>') : '')
+  const basic = kvRow(`${kind(p) === 'cat' ? 'Cat' : 'Dog'}’s name`, esc(p.name)) + (has('ownerName') ? kvRow('Owner’s name', esc(p.ownerName) || '<span class="mut">Not listed</span>') : '')
     + (has('phone') ? kvRow('Contact', p.phone ? phoneLink(p.phone) : '<span class="mut">Not listed</span>') : '') + (p.phone2 ? kvRow(esc(p.phone2Name || 'Other contact'), phoneLink(p.phone2)) : '')
     + (p.email ? kvRow('Email', `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`) : '') + (p.address ? kvRow('Address', esc(p.address)) : '')
     + (has('chip') ? kvRow('Microchip ID', esc(p.chip) || '<span class="mut">Not listed</span>') : '') + kvRow('Breed', esc(p.breed)) + kvRow('Color', esc(p.color)) + kvRow('Sex', esc(p.sex));
@@ -787,12 +793,12 @@ function renderPublic() {
   let top;
   if (p.lost.on && !p.recovery.on) {
     top = `<div class="band red"><div class="wrap">
-      <div class="warn" role="alert"><div class="tri">${ic('triangle-exclamation')}</div><h1>MISSING DOG</h1><p>The owner has reported this dog missing.</p></div>
+      <div class="warn" role="alert"><div class="tri">${ic('triangle-exclamation')}</div><h1>MISSING ${kind(p).toUpperCase()}</h1><p>The owner has reported this ${kind(p)} missing.</p></div>
       <div class="locline" id="locline" aria-live="polite">${P.preview ? `${ic('location-dot')} The current location has been logged and the owner has been notified.` : locLine()}</div>
       ${!P.preview && ['denied', 'unavailable', 'timeout', 'unsupported'].includes(P.loc.state) ? `<button class="btn white" data-act="shareloc">${ic('location-crosshairs')} Share my location</button>` : ''}
       ${avatar(p, 'xl')}<h2 style="font-size:28px">${n}</h2>
       ${p.lost.msg ? `<p style="font-weight:700">“${esc(p.lost.msg)}”</p>` : ''}${p.lost.reward ? `<p class="b">Reward: ${esc(p.lost.reward)}</p>` : ''}
-      <button class="btn white big" data-act="startreturn" ${dis}>${ic('hand-holding-heart')} I have this dog</button>
+      <button class="btn white big" data-act="startreturn" ${dis}>${ic('hand-holding-heart')} I have this ${kind(p)}</button>
       ${callRow(p)}</div></div>`;
   } else if (p.recovery.on) {
     top = `<div class="band amb"><div class="wrap">${avatar(p, 'xl')}<h1>${n}</h1><p class="b">${ic('life-ring')} A return is already in progress. Thank you for helping!</p>${callRow(p)}</div></div>`;
@@ -834,7 +840,7 @@ function renderReturn() {
       ${mode === 'guest' ? '' : `<button class="linkbtn" data-act="retmode" data-m="guest">Continue as a guest instead</button>`}`;
   }
   if (!st.me && !mode) {
-    form = `<div class="stack"><button class="btn big full" data-act="retmode" data-m="login">${ic('right-to-bracket')} Log in & share my account</button><button class="btn big full sec" data-act="retmode" data-m="guest">${ic('user')} Continue as guest</button><p class="small mut center">No account needed to return a dog.</p></div>`;
+    form = `<div class="stack"><button class="btn big full" data-act="retmode" data-m="login">${ic('right-to-bracket')} Log in & share my account</button><button class="btn big full sec" data-act="retmode" data-m="guest">${ic('user')} Continue as guest</button><p class="small mut center">No account needed to return a pet.</p></div>`;
   } else if (mode === 'login') {
     form = `<form class="card stack" data-form="retlogin"><h3>Log in to share your account</h3>${loginFields()}${msg}<p class="err" role="alert"></p><button class="btn big full" type="submit">Log in & share</button><p class="center small">New to PAWPORT? <button type="button" class="linkbtn" data-act="retmode" data-m="signup">Create an account</button> · <button type="button" class="linkbtn" data-act="retmode" data-m="guest">Guest</button></p></form>`;
   } else if (mode === 'signup') {
@@ -873,7 +879,7 @@ async function viewJoin(token) {
   renderJoin();
 }
 function renderJoin() {
-  const d = st.invite, names = d.pets.map((p) => esc(p.name)).join(', ') || 'their dog';
+  const d = st.invite, names = d.pets.map((p) => esc(p.name)).join(', ') || 'their pet';
   const role = d.role === 'owner' ? 'a co-owner' : 'a caretaker';
   const mode = st.invite.mode || 'signup';
   app().innerHTML = `<div class="wrap stack l" style="padding-top:24px">
@@ -899,11 +905,11 @@ function viewAccount() {
   app().innerHTML = `<div class="wrap stack l" style="padding-top:22px"><h1>Your account</h1>
     <form class="card stack" data-form="profile"><h3>Profile</h3>
       <label class="field"><span>Name</span><input name="name" value="${esc(u.name)}" maxlength="40" autocomplete="name" required></label>
-      <label class="field"><span>Phone</span><input name="phone" type="tel" value="${esc(u.phone)}" maxlength="30" autocomplete="tel"><small>Shared with an owner when you return their dog with your account.</small></label>
+      <label class="field"><span>Phone</span><input name="phone" type="tel" value="${esc(u.phone)}" maxlength="30" autocomplete="tel"><small>Shared with an owner when you return their pet with your account.</small></label>
       <div class="field"><span>Email</span><div class="mut b">${esc(u.email)}</div></div>
       <p class="err" role="alert"></p><button class="btn" type="submit">Save</button></form>
     <div class="card stack"><h3>Account type</h3><div class="seg" role="group" aria-label="Account type"><button data-act="settype" data-type="owner" aria-pressed="${u.type === 'owner'}">Owner</button><button data-act="settype" data-type="caretaker" aria-pressed="${u.type === 'caretaker'}">Caretaker</button></div>
-      <p class="small mut">Owners set up dogs and tags. Caretakers join an owner’s PAWPORT by invite. Your role for each dog is set by its owner.</p></div>
+      <p class="small mut">Owners set up pets and tags. Caretakers join an owner’s PAWPORT by invite. Your role for each pet is set by its owner.</p></div>
     <div class="card stack" id="alerts">${alertsBlock(false)}</div>
     <div class="card stack s"><h3>Selling PAWPORT tags?</h3><p class="small mut">Program blank tags with their own links before you sell them. Customers then just scan to set up.</p><a class="btn sec" href="/maker" data-go="/maker">${ic('tags')} Program tags</a></div>
     <form class="card stack" data-form="password"><h3>Change password</h3>${pwField('current', 'Current password', 'current-password')}${pwField('next', 'New password', 'new-password')}<p class="err" role="alert"></p><button class="btn sec" type="submit">Change password</button><p class="small mut">Other phones signed in to your account will be logged out.</p></form>
@@ -961,7 +967,7 @@ function renderMaker() {
       <li>Use <b>NTAG213, NTAG215 or NTAG216</b> tags. They work with iPhone and Android. Avoid MIFARE Classic.</li>
       <li>Program each tag before sealing it into the print, and keep metal away from it.</li>
       <li>Test a tag by scanning it with your phone while logged in here: you’ll see “This tag works”.</li>
-      <li>“Activated” means a customer has set the tag up for their dog.</li></ul></div></div>`;
+      <li>“Activated” means a customer has set the tag up for their pet.</li></ul></div></div>`;
 }
 async function viewMakerPrint() {
   if (!st.me) return needLogin();
@@ -984,7 +990,7 @@ const FORMS = {
     const type = fd.get('type'), n = String(fd.get('dog') || '').trim();
     if (type === 'owner' && !n) throw { code: 'need_dog' };
     await doSignup(fd);
-    if (type === 'caretaker') { putSetup(null); await go('/', { replace: true }); toast('Account created. Open the owner’s invite link to see their dog.'); return; }
+    if (type === 'caretaker') { putSetup(null); await go('/', { replace: true }); toast('Account created. Open the owner’s invite link to see their pet.'); return; }
     await createDog(n, f);
   },
   async setup3(f) {
@@ -1149,7 +1155,7 @@ const ACTS = {
   lostsheet() {
     const p = st.pet.pet, on = p.lost?.on;
     openSheet(`${sheetHead(on ? 'Lost mode message' : `Report ${esc(p.name)} lost`)}
-      ${on ? '' : `<p>Anyone who scans ${esc(p.name)}’s tag will first see: <b>“The owner has reported this dog missing.”</b> Their location is logged and you get an alert.</p>`}
+      ${on ? '' : `<p>Anyone who scans ${esc(p.name)}’s tag will first see: <b>“The owner has reported this ${kind(p)} missing.”</b> Their location is logged and you get an alert.</p>`}
       <form class="stack" data-form="lost"><label class="field"><span>Message for finders <span class="mut">(optional)</span></span><textarea name="msg" maxlength="300" placeholder="e.g. Scared of strangers. Please call, don’t chase.">${esc(p.lost?.msg || '')}</textarea></label>
       <label class="field"><span>Reward <span class="mut">(optional)</span></span><input name="reward" maxlength="60" value="${esc(p.lost?.reward || '')}"></label>
       <p class="err" role="alert"></p><button class="btn big red full" type="submit">${on ? 'Save' : `${ic('triangle-exclamation')} Turn on lost mode`}</button></form>`);
@@ -1200,7 +1206,7 @@ const ACTS = {
     }).catch((e) => toast(e.nfc || errMsg(e)));
   },
   async unlink(b) {
-    if (!confirm('Unlink this tag? Scanning it will no longer open this dog’s page.')) return;
+    if (!confirm('Unlink this tag? Scanning it will no longer open this pet’s page.')) return;
     await busy(b, async () => { await api('DELETE', `/api/tags/${b.dataset.code}`); closeSheet(); await refreshPet(true); toast('Tag unlinked'); });
   },
   async invite(b) {

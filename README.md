@@ -1,6 +1,6 @@
 # PAWPORT
 
-**Your Pet. Their Identity.** A phone-first dog ID, care log and lost-dog return system for 3D-printed NFC tags.
+**Your Pet. Their Identity.** A phone-first pet ID (dogs and cats), care log and lost-pet return system for 3D-printed NFC tags.
 
 - `public/` is the app: `index.html`, `app.js`, `app.css`, the service worker `sw.js` (phone alerts), the web app manifest and icons, plus security headers in `public/_headers`.
 - `src/worker.js` is the Cloudflare Worker. It serves `/api/*` and keeps all data in one SQLite-backed Durable Object, which works on the Workers Free plan.
