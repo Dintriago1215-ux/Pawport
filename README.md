@@ -1,17 +1,24 @@
 # PAWPORT
 
-**Your Pet. Their Identity.** A phone-first pet ID and care log for 3D-printed NFC pet tags.
+**Your Pet. Their Identity.** A phone-first dog ID, care log and lost-dog return system for 3D-printed NFC tags.
 
-- `public/` is the whole app (HTML/CSS/JS), plus security headers in `public/_headers`.
-- `src/worker.js` is the Cloudflare Worker. It serves `/api/*` and keeps all data in one SQLite-backed Durable Object, which works on the Workers Free plan with nothing extra to set up.
-- `src/api.js` is the API: households, pets, tags, logs, sitter links, lost mode and public finder pages.
-- Tags hold links like `https://<your-site>/t/<code>`. Unknown paths fall back to the app, so `/t/...` needs no extra routing.
+- `public/` is the app: `index.html`, `app.js`, `app.css`, the service worker `sw.js` (phone alerts), the web app manifest and icons, plus security headers in `public/_headers`.
+- `src/worker.js` is the Cloudflare Worker. It serves `/api/*` and keeps all data in one SQLite-backed Durable Object, which works on the Workers Free plan.
+- `src/api.js` is the API: accounts, households, dogs, tags, care logs, invites, lost / recovery mode and finder returns.
+- `src/push.js` sends phone alerts with Web Push (VAPID + aes128gcm), using WebCrypto only. The key pair is created on first use and kept in the Durable Object.
+- Tags hold links like `https://<your-site>/t/<code>`. Unknown paths fall back to the app, so `/t/...`, `/join/...` and `/pet/...` need no extra routing.
+
+## How it works
+
+1. **Setup** (`/setup`, or scan a new tag): create a profile (owner or caretaker account), program the tag (Web NFC on Android, or the NFC Tools app / a pre-programmed tag on iPhone), then add contact, chip, health and care details.
+2. **Scanning a tag** shows the dog's basic info, owner contact, chip ID, health notes and last meal / meds, with **Initiate return**.
+3. **Lost mode**: the scan page opens with a missing-dog warning, asks the phone for its location, logs it and alerts the owner. **I have this dog** switches the dog to **recovery mode**; the finder then logs in and shares their PAWPORT account, or continues as a guest.
+4. **Owners and caretakers** see a swipeable page with **Owner | Caretaker** tabs. Caretakers join by invite link.
 
 ## Put it on Cloudflare
 
 1. In the Cloudflare dashboard, open **Workers & Pages**, select **Create application**, then **Get started** next to **Import a repository**.
 2. Pick this repository and select **Save and Deploy**. Keep the Worker name `pawport`, since it must match `wrangler.jsonc`.
-3. Open `https://pawport.<your-subdomain>.workers.dev`, create your PAWPORT, and save your owner link from **Setup**.
 
 Every push to the main branch deploys automatically.
 
@@ -22,8 +29,10 @@ npm install
 npm run dev
 ```
 
-## How access works
+## Security notes
 
-- There are no passwords. Creating a PAWPORT returns a private owner link (`/#key=…`), and owners can create co-owner or sitter links in Setup and remove them.
-- Only SHA-256 hashes of keys are stored. Sitters can log and start or end walks; only owners change profiles, tags, lost mode and settings.
-- `/api/public/tag/<code>` returns only what the pet's "What finders see" switches allow. Strangers can record a tap and send a found report, both rate-limited.
+- Passwords are hashed with PBKDF2-SHA256 (100,000 rounds, per-user salt). Sessions are random tokens; only their SHA-256 hashes are stored. Changing a password signs out other phones.
+- Sign-up, log-in, scans and returns are rate-limited per IP or per email.
+- `/api/public/tag/<code>` returns only what the dog's "What finders see" switches allow. The finder's contact details go only to the dog's owners.
+- Location is asked for only in lost mode and when someone starts a return.
+- Password reset by email isn't built yet: it needs an email service and your own domain.

@@ -25,6 +25,7 @@ export class PawportStore extends DurableObject {
         return { blobs: rows.map((r) => ({ key: r.k, etag: String(r.ver) })), directories: [] };
       },
       async delete(k) { sql.exec("DELETE FROM kv WHERE k = ?", k); },
+      async deleteRange(lo, hi) { sql.exec("DELETE FROM kv WHERE k >= ? AND k < ?", lo, hi); },
     };
   }
   async fetch(request) {
