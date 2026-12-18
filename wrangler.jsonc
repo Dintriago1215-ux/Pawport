@@ -14,5 +14,6 @@
     "bindings": [{ "name": "STORE", "class_name": "PawportStore" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PawportStore"] }],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "preview_urls": false
 }
