@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { handle } from "./api.js";
 
-/* All PAWPORT data lives in one SQLite-backed Durable Object: strongly consistent,
+/* All Paw 360 data lives in one SQLite-backed Durable Object: strongly consistent,
    works on the Workers Free plan, and needs no database IDs in the config. */
 export class PawportStore extends DurableObject {
   constructor(ctx, env) {

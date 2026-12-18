@@ -1,4 +1,4 @@
-// PAWPORT API v2: email + password accounts (owner or caretaker), households, dogs, tags,
+// Paw 360 API v2: email + password accounts (owner or caretaker), households, dogs, tags,
 // care logs, lost / recovery mode, finder returns and phone alerts.
 // The caller passes a key-value store with get / getWithMetadata / setJSON(onlyIfNew|onlyIfMatch) /
 // list({prefix}) / delete / deleteRange.
@@ -857,7 +857,7 @@ export async function handle(req, ctx, store) {
       if (r1 === "test" && m === "POST") {
         need(a);
         if (!(await allow("pt:" + a.uid, 10, 3600e3))) fail(429, "slow");
-        return json(await pushToUser(S, a.uid, { title: "PAWPORT alerts are on", body: "This is how you’ll hear about tag scans and returns.", url: "/", tag: "test" }, ctx.origin));
+        return json(await pushToUser(S, a.uid, { title: "Paw 360 alerts are on", body: "This is how you’ll hear about tag scans and returns.", url: "/", tag: "test" }, ctx.origin));
       }
     }
     if (r0 === "public") {

@@ -1,4 +1,4 @@
-// Web Push for PAWPORT: VAPID (RFC 8292) signing and aes128gcm payload encryption (RFC 8291),
+// Web Push for Paw 360: VAPID (RFC 8292) signing and aes128gcm payload encryption (RFC 8291),
 // using only WebCrypto so it runs inside a Worker / Durable Object with no extra packages.
 const enc = new TextEncoder();
 const b64u = (buf) => Buffer.from(buf instanceof ArrayBuffer ? new Uint8Array(buf) : buf).toString("base64url");

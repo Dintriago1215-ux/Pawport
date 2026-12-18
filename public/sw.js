@@ -1,11 +1,11 @@
-/* PAWPORT service worker: shows phone alerts and opens the right page when one is tapped. */
+/* Paw 360 service worker: shows phone alerts and opens the right page when one is tapped. */
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'PAWPORT', {
-    body: d.body || 'Tap to open PAWPORT.',
+  e.waitUntil(self.registration.showNotification(d.title || 'Paw 360', {
+    body: d.body || 'Tap to open Paw 360.',
     icon: '/icon-192.png',
     badge: '/badge-96.png',
     tag: d.tag || 'pawport',
